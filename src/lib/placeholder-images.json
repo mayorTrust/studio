@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "1",
+      "description": "A happy Golden Retriever puppy sitting on green grass.",
+      "imageUrl": "https://images.unsplash.com/photo-1611003228941-98852ba62227?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxnb2xkZW4lMjByZXRyaWV2ZXIlMjBwdXBweXxlbnwwfHx8fDE3NjIwMzIzNzR8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "golden retriever puppy"
+    },
+    {
+      "id": "2",
+      "description": "A fluffy Corgi puppy with big ears.",
+      "imageUrl": "https://images.unsplash.com/photo-1652767536896-251dbd4b9b34?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8Y29yZ2klMjBwdXBweXxlbnwwfHx8fDE3NjIxMTEwNzZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "corgi puppy"
+    },
+    {
+      "id": "3",
+      "description": "A playful French Bulldog puppy.",
+      "imageUrl": "https://images.unsplash.com/photo-1583511666445-775f1f2116f5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxmcmVuY2glMjBidWxsZG9nfGVufDB8fHx8MTc2MjA2NDkwOXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "french bulldog"
+    },
+    {
+      "id": "4",
+      "description": "A majestic Siberian Husky puppy with blue eyes.",
+      "imageUrl": "https://images.unsplash.com/photo-1608263150223-d8afbed6f746?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxzaWJlcmlhbiUyMGh1c2t5fGVufDB8fHx8MTc2MjExMTA3NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "siberian husky"
+    },
+    {
+      "id": "5",
+      "description": "A small and cute Dachshund puppy.",
+      "imageUrl": "https://images.unsplash.com/photo-1694182931539-ee64c239a183?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxkYWNoc2h1bmQlMjBwdXBweXxlbnwwfHx8fDE3NjIxMTEwNzZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "dachshund puppy"
+    },
+    {
+      "id": "6",
+      "description": "An intelligent Poodle puppy.",
+      "imageUrl": "https://images.unsplash.com/photo-1633516214930-c81137ac06f8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxwb29kbGUlMjBwdXBweXxlbnwwfHx8fDE3NjIxMTEwNzZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "poodle puppy"
+    }
+  ]
 }

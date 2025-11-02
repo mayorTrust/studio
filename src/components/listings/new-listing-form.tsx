@@ -1,0 +1,187 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import * as z from 'zod';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useToast } from '@/hooks/use-toast';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, storage } from '@/lib/firebase';
+import { Loader2, Upload } from 'lucide-react';
+import Image from 'next/image';
+
+const formSchema = z.object({
+  name: z.string().min(2, 'Name is too short'),
+  breed: z.string().min(3, 'Breed is required'),
+  age: z.coerce.number().int().positive('Age must be a positive number'),
+  price: z.coerce.number().positive('Price must be a positive number'),
+  description: z.string().min(20, 'Description must be at least 20 characters'),
+  vaccinated: z.boolean().default(false),
+  dewormed: z.boolean().default(false),
+  healthNotes: z.string().optional(),
+  images: z.custom<FileList>().refine(files => files.length > 0, 'At least one image is required.'),
+});
+
+interface NewListingFormProps {
+  breederId: string;
+}
+
+export function NewListingForm({ breederId }: NewListingFormProps) {
+  const [loading, setLoading] = useState(false);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      name: '',
+      breed: '',
+      age: 0,
+      price: 0,
+      description: '',
+      vaccinated: false,
+      dewormed: false,
+      healthNotes: '',
+    },
+  });
+  
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files) {
+      const newPreviews = Array.from(files).map(file => URL.createObjectURL(file));
+      setImagePreviews(newPreviews);
+      form.setValue('images', files);
+    }
+  };
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    setLoading(true);
+    try {
+      const imageUrls: string[] = [];
+      for (const file of Array.from(values.images)) {
+        const storageRef = ref(storage, `listings/${breederId}/${Date.now()}-${file.name}`);
+        const snapshot = await uploadBytes(storageRef, file);
+        const downloadURL = await getDownloadURL(snapshot.ref);
+        imageUrls.push(downloadURL);
+      }
+      
+      const docRef = await addDoc(collection(db, 'listings'), {
+        breederId,
+        name: values.name,
+        breed: values.breed,
+        age: values.age,
+        price: values.price,
+        description: values.description,
+        imageUrls,
+        healthInfo: {
+          vaccinated: values.vaccinated,
+          dewormed: values.dewormed,
+          notes: values.healthNotes,
+        },
+        status: 'available',
+        createdAt: serverTimestamp(),
+      });
+      
+      toast({
+        title: 'Listing Created!',
+        description: 'Your puppy is now listed for adoption.',
+      });
+      router.push(`/listings/${docRef.id}`);
+
+    } catch (error) {
+      console.error(error);
+      toast({
+        variant: 'destructive',
+        title: 'Uh oh! Something went wrong.',
+        description: 'Could not create listing. Please try again.',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        <div className="grid md:grid-cols-2 gap-8">
+            <FormField control={form.control} name="name" render={({ field }) => (
+                <FormItem><FormLabel>Puppy's Name</FormLabel><FormControl><Input placeholder="e.g. Buddy" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="breed" render={({ field }) => (
+                <FormItem><FormLabel>Breed</FormLabel><FormControl><Input placeholder="e.g. Golden Retriever" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="age" render={({ field }) => (
+                <FormItem><FormLabel>Age (in months)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+            <FormField control={form.control} name="price" render={({ field }) => (
+                <FormItem><FormLabel>Starting Price ($)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+        </div>
+
+        <FormField control={form.control} name="description" render={({ field }) => (
+            <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="Tell everyone about this lovely pup..." {...field} /></FormControl><FormMessage /></FormItem>
+        )} />
+        
+        <div>
+          <FormLabel>Health Information</FormLabel>
+          <div className="space-y-2 mt-2">
+            <FormField control={form.control} name="vaccinated" render={({ field }) => (
+              <FormItem className="flex flex-row items-start space-x-3 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Vaccinated</FormLabel></FormItem>
+            )} />
+            <FormField control={form.control} name="dewormed" render={({ field }) => (
+              <FormItem className="flex flex-row items-start space-x-3 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Dewormed</FormLabel></FormItem>
+            )} />
+             <FormField control={form.control} name="healthNotes" render={({ field }) => (
+                <FormItem><FormLabel>Additional Health Notes</FormLabel><FormControl><Textarea placeholder="Any other health details..." {...field} /></FormControl><FormMessage /></FormItem>
+            )} />
+          </div>
+        </div>
+
+        <FormField
+          control={form.control}
+          name="images"
+          render={() => (
+            <FormItem>
+              <FormLabel>Puppy Photos</FormLabel>
+              <FormControl>
+                <div className="flex items-center justify-center w-full">
+                  <label htmlFor="dropzone-file" className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed rounded-lg cursor-pointer hover:bg-accent">
+                    <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                      <Upload className="w-8 h-8 mb-4 text-muted-foreground" />
+                      <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                      <p className="text-xs text-muted-foreground">SVG, PNG, JPG or GIF (MAX. 800x400px)</p>
+                    </div>
+                    <Input id="dropzone-file" type="file" className="hidden" multiple onChange={handleImageChange} accept="image/*" />
+                  </label>
+                </div> 
+              </FormControl>
+              <FormDescription>Upload at least one picture of the puppy.</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        {imagePreviews.length > 0 && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {imagePreviews.map((src, index) => (
+              <div key={index} className="relative aspect-video rounded-md overflow-hidden">
+                <Image src={src} alt={`Preview ${index}`} fill className="object-cover"/>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <Button type="submit" disabled={loading} className="w-full md:w-auto">
+          {loading ? <Loader2 className="animate-spin" /> : 'Create Listing'}
+        </Button>
+      </form>
+    </Form>
+  );
+}
