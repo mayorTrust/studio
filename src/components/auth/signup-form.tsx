@@ -66,10 +66,16 @@ export function SignupForm() {
       });
       router.push("/");
     } catch (error: any) {
+      let description = "There was a problem with your request.";
+      if (error.code === 'auth/email-already-in-use') {
+        description = "This email address is already in use. Please try logging in or use a different email.";
+      } else if (error.message) {
+        description = error.message;
+      }
       toast({
         variant: "destructive",
         title: "Uh oh! Something went wrong.",
-        description: error.message || "There was a problem with your request.",
+        description: description,
       });
     } finally {
       setLoading(false);
