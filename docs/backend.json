@@ -88,42 +88,6 @@
         "status"
       ]
     },
-    "Bid": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Bid",
-      "type": "object",
-      "description": "Represents a bid on a listing.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the bid entity."
-        },
-        "listingId": {
-          "type": "string",
-          "description": "Reference to Listing. (Relationship: Listing 1:N Bid). The ID of the listing the bid is for."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to User. (Relationship: User 1:N Bid). The ID of the user who placed the bid."
-        },
-        "amount": {
-          "type": "number",
-          "description": "The amount of the bid."
-        },
-        "timestamp": {
-          "type": "string",
-          "description": "The timestamp of when the bid was placed.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "listingId",
-        "userId",
-        "amount",
-        "timestamp"
-      ]
-    },
     "Order": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Order",
@@ -207,26 +171,6 @@
         }
       },
       {
-        "path": "/listings/{listingId}/bids/{bidId}",
-        "definition": {
-          "entityName": "Bid",
-          "schema": {
-            "$ref": "#/backend/entities/Bid"
-          },
-          "description": "Stores bids for each listing. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "listingId",
-              "description": "The unique identifier for the listing."
-            },
-            {
-              "name": "bidId",
-              "description": "The unique identifier for the bid."
-            }
-          ]
-        }
-      },
-      {
         "path": "/orders/{orderId}",
         "definition": {
           "entityName": "Order",
@@ -259,6 +203,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore data structure is designed to support the PawPals application, focusing on user roles, listings, bids, and orders. The structure prioritizes authorization independence and simplifies security rules. User roles are managed using a dedicated collection for admin roles and denormalized fields within user documents for 'buyer' and 'breeder' roles. Listings are stored with denormalized breeder information, while bids are stored as a subcollection of listings. Orders track completed transactions. This design facilitates secure and scalable access control, enabling efficient queries and real-time updates.\n\n**Authorization Independence:** The `listings` collection includes the `breederId`, denormalizing the user ID. This eliminates the need to `get()` the user document in security rules to authorize access to listings. Similarly, bids include `userId`, avoiding `get()` calls to the user document. The orders collection includes both `buyerId` and `sellerId` to ensure authorization independence.\n\n**QAPs (Rules are not Filters):** The structural segregation of user roles and listings, along with the membership model (denormalized ownership), supports secure list operations. For example, listing all listings by a specific breeder only requires querying the `listings` collection with a `where` clause on `breederId`, without needing to check any parent documents. Admin roles are managed via document existence in /roles_admin/{uid}, which allows simpler rules and prevents filtering. The path-based ownership `/users/{userId}/...` supports efficient listing of user-owned data. Subcollections are avoided where possible in favor of fields in the root document."
+    "reasoning": "The Firestore data structure is designed to support the PawPals application, focusing on user roles, listings, and orders. The structure prioritizes authorization independence and simplifies security rules. User roles are managed using a dedicated collection for admin roles and denormalized fields within user documents for 'buyer' and 'breeder' roles. Listings are stored with denormalized breeder information. Orders track completed transactions. This design facilitates secure and scalable access control, enabling efficient queries and real-time updates.\n\n**Authorization Independence:** The `listings` collection includes the `breederId`, denormalizing the user ID. This eliminates the need to `get()` the user document in security rules to authorize access to listings. The orders collection includes both `buyerId` and `sellerId` to ensure authorization independence.\n\n**QAPs (Rules are not Filters):** The structural segregation of user roles and listings, along with the membership model (denormalized ownership), supports secure list operations. For example, listing all listings by a specific breeder only requires querying the `listings` collection with a `where` clause on `breederId`, without needing to check any parent documents. Admin roles are managed via document existence in /roles_admin/{uid}, which allows simpler rules and prevents filtering. The path-based ownership `/users/{userId}/...` supports efficient listing of user-owned data. Subcollections are avoided where possible in favor of fields in the root document."
   }
 }

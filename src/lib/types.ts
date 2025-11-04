@@ -27,10 +27,11 @@ export interface Listing {
   description: string;
 }
 
-export interface Bid {
+export interface Order {
   id: string;
-  userId: string;
-  amount: number;
-  timestamp: Timestamp;
-  userDisplayName?: string;
+  listingId: string;
+  buyerId: string;
+  sellerId: string;
+  orderDate: Timestamp;
+  totalAmount: number;
 }

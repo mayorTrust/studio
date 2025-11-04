@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { PawPrint, LogOut, LayoutDashboard } from 'lucide-react';
+import { PawPrint, LogOut, LayoutDashboard, User } from 'lucide-react';
 import { useUser, useFirestore } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import {
@@ -93,6 +93,12 @@ export function Header() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/profile">
+                      <User className="mr-2 h-4 w-4" />
+                      <span>Profile</span>
+                    </Link>
+                  </DropdownMenuItem>
                   {userProfile?.role === 'breeder' && (
                     <DropdownMenuItem asChild>
                       <Link href="/dashboard/breeder">
@@ -101,6 +107,7 @@ export function Header() {
                       </Link>
                     </DropdownMenuItem>
                   )}
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={handleLogout}>
                     <LogOut className="mr-2 h-4 w-4" />
                     <span>Log out</span>

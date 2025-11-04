@@ -1,25 +1,21 @@
 /**
  * @file Firestore Security Rules for PawPals Application
- * @description This ruleset enforces a role-based access control system with ownership checks to secure user data, listings, bids, and orders. It leverages denormalization to optimize security rules and avoid costly `get()` operations.
+ * @description This ruleset enforces a role-based access control system with ownership checks to secure user data, listings, and orders. It leverages denormalization to optimize security rules and avoid costly `get()` operations.
  *
  * Data Structure:
  * - /users/{userId}: Stores user profiles.
  * - /listings/{listingId}: Stores dog/litter listings.
- * - /listings/{listingId}/bids/{bidId}: Stores bids for each listing.
  * - /orders/{orderId}: Stores completed adoptions/purchases.
  * - /roles_admin/{userId}: Stores admin user IDs; existence of a document indicates admin role.
  *
  * Key Security Decisions:
  * - Strict user-ownership model for user profiles.
  * - Listings are publicly readable, but only the breeder can modify them.
- * - Bids are associated with listings and users; only the bidder can manage their bids.
- * - Orders can only be created by the system; no client-side creation.
+ * - Orders can be created by authenticated users, but only read by the involved parties (buyer/seller).
  * - Admin role managed via document existence in `/roles_admin/{userId}`.
- * - Listing of all documents in a collection is generally permitted unless explicitly restricted.
  *
  * Denormalization for Authorization:
  * - Listings include `breederId` to authorize breeder access without `get()` calls.
- * - Bids include `userId` to authorize user access without `get()` calls.
  * - Orders include `buyerId` and `sellerId` to avoid `get()` calls for authorization.
  */
 rules_version = '2';
@@ -29,17 +25,6 @@ service cloud.firestore {
     /**
      * @description Secure user profiles under /users/{userId}.
      * @path /users/{userId}
-     * @allow (create) User with ID 'user123' can create their profile.
-     *   request.auth.uid: 'user123'
-     *   resource.data.id: 'user123'
-     * @allow (get, update, delete) User with ID 'user123' can access and modify their profile.
-     *   request.auth.uid: 'user123'
-     * @deny (create) User with ID 'user456' cannot create a profile with ID 'user123'.
-     *   request.auth.uid: 'user456'
-     *   resource.data.id: 'user123'
-     * @deny (update, delete) User with ID 'user456' cannot modify the profile of user 'user123'.
-     *   request.auth.uid: 'user456'
-     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
       function isOwner() {
@@ -49,7 +34,7 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
 
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.uid;
+      allow create: if request.auth != null && request.auth.uid == userId;
       allow update: if isOwner();
       allow delete: if isOwner();
     }
@@ -57,18 +42,6 @@ service cloud.firestore {
     /**
      * @description Secure dog/litter listings under /listings/{listingId}.
      * @path /listings/{listingId}
-     * @allow (get, list) Any user can read listings.
-     * @allow (create) Breeder with ID 'breeder123' can create a listing with breederId 'breeder123'.
-     *   request.auth.uid: 'breeder123'
-     *   resource.data.breederId: 'breeder123'
-     * @allow (update, delete) Breeder with ID 'breeder123' can modify/delete their listing (where resource.data.breederId is also 'breeder123').
-     *   request.auth.uid: 'breeder123'
-     * @deny (create) User with ID 'buyer456' cannot create a listing for breeder 'breeder123'.
-     *   request.auth.uid: 'buyer456'
-     *   resource.data.breederId: 'breeder123'
-     * @deny (update, delete) User with ID 'buyer456' cannot modify/delete a listing owned by 'breeder123'.
-     *   request.auth.uid: 'buyer456'
-     * @principle Allows public read access with owner-only writes, enforcing breeder ownership.
      */
     match /listings/{listingId} {
       function isOwner(breederId) {
@@ -87,50 +60,17 @@ service cloud.firestore {
     }
 
     /**
-     * @description Secure bids under /listings/{listingId}/bids/{bidId}.
-     * @path /listings/{listingId}/bids/{bidId}
-     * @allow (create) User with ID 'user123' can create a bid with userId 'user123'.
-     *   request.auth.uid: 'user123'
-     *   resource.data.userId: 'user123'
-     * @allow (get, update, delete) User with ID 'user123' can access and modify their own bid.
-     *   request.auth.uid: 'user123'
-     *   resource.data.userId: 'user123' (in existing resource)
-     * @deny (create) User with ID 'user456' cannot create a bid with userId 'user123'.
-     *   request.auth.uid: 'user456'
-     *   resource.data.userId: 'user123'
-     * @deny (update, delete) User with ID 'user456' cannot modify the bid of user 'user123'.
-     *   request.auth.uid: 'user456'
-     *   resource.data.userId: 'user123' (in existing resource)
-     * @principle Enforces bid ownership for writes.
-     */
-    match /listings/{listingId}/bids/{bidId} {
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-       function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if true;
-      allow list: if true;
-
-      allow create: if request.auth != null && isOwner(request.resource.data.userId);
-      allow update: if isExistingOwner(resource.data.userId);
-      allow delete: if isExistingOwner(resource.data.userId);
-    }
-
-    /**
      * @description Secure orders under /orders/{orderId}.
      * @path /orders/{orderId}
-     * @allow (get, list) Any authenticated user can view orders.
-     * @deny (create, update, delete) No client-side creation, updates or deletion of orders.
-     * @principle Orders can only be managed by the system.
      */
     match /orders/{orderId} {
-      allow get: if request.auth != null;
-      allow list: if request.auth != null;
+      // An order can be read by the buyer or the seller.
+      allow get, list: if request.auth != null && (request.auth.uid == resource.data.buyerId || request.auth.uid == resource.data.sellerId);
+      
+      // An order can only be created by the authenticated user who is the buyer.
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.buyerId;
 
-      allow create: if false;
+      // Orders cannot be updated or deleted from the client-side.
       allow update: if false;
       allow delete: if false;
     }
@@ -138,11 +78,6 @@ service cloud.firestore {
      /**
      * @description Secure the admin role documents. Document existence indicates admin role.
      * @path /roles_admin/{userId}
-     * @allow (get) Any authenticated user can check for admin role.
-     * @allow (list) No listing of admin roles.
-     * @allow (create, update, delete) Only an existing admin can manage admin roles.
-     * @deny (create, update, delete) Non-admins cannot create, update or delete admin roles.
-     * @principle Only existing admins can manage other admins.
      */
     match /roles_admin/{userId} {
       function isAdmin() {

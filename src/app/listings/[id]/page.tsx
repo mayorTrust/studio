@@ -1,22 +1,19 @@
 'use client';
-import type { Listing, Bid } from '@/lib/types';
+import type { Listing } from '@/lib/types';
 import { notFound, useParams } from 'next/navigation';
 import { ListingDetail } from '@/components/listings/listing-detail';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
-import { useDoc, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc, collection, query, orderBy } from 'firebase/firestore';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
 function ListingDataContainer({ id }: { id: string }) {
   const firestore = useFirestore();
 
   const listingRef = useMemoFirebase(() => firestore && doc(firestore, 'listings', id), [firestore, id]);
-  const { data: listing, isLoading: isListingLoading, error: listingError } = useDoc<Listing>(listingRef);
+  const { data: listing, isLoading: isListingLoading } = useDoc<Listing>(listingRef);
 
-  const bidsQuery = useMemoFirebase(() => firestore && query(collection(firestore, 'listings', id, 'bids'), orderBy('timestamp', 'desc')), [firestore, id]);
-  const { data: bids, isLoading: areBidsLoading, error: bidsError } = useCollection<Bid>(bidsQuery);
-  
-  if (isListingLoading || areBidsLoading) {
+  if (isListingLoading) {
     return (
         <div className="container mx-auto px-4 py-12">
         <div className="grid md:grid-cols-2 gap-8 lg:gap-12">
@@ -55,13 +52,13 @@ function ListingDataContainer({ id }: { id: string }) {
           createdAt: new Date() as any, // Mock, so no real timestamp
           description: `This is a wonderful ${['Golden Retriever', 'Corgi', 'French Bulldog', 'Siberian Husky', 'Dachshund', 'Poodle'][i] || 'Mixed'} with a playful and friendly personality. Great with kids and other pets. Looking for a forever home!`
         };
-        return <ListingDetail initialListing={mockListing} initialBids={[]} />;
+        return <ListingDetail initialListing={mockListing} />;
      }
      // If no mock data either, then it's a 404.
      notFound();
   }
   
-  return <ListingDetail initialListing={listing} initialBids={bids || []} />;
+  return <ListingDetail initialListing={listing} />;
 }
 
 
