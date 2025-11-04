@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { PawPrint, LogOut, LayoutDashboard, User } from 'lucide-react';
+import { PawPrint, LogOut, LayoutDashboard, User, Home } from 'lucide-react';
 import { useUser, useFirestore } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import {
@@ -80,6 +80,12 @@ export function Header() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild>
+                    <Link href="/">
+                      <Home className="mr-2 h-4 w-4" />
+                      <span>Home</span>
+                    </Link>
+                  </DropdownMenuItem>
                   <DropdownMenuItem asChild>
                     <Link href="/profile">
                       <User className="mr-2 h-4 w-4" />
