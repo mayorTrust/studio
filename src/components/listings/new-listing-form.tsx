@@ -13,7 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { useFirestore } from '@/firebase';
+import { useFirestore, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { getStorage } from 'firebase/storage';
 import { Loader2, Upload } from 'lucide-react';
 import Image from 'next/image';
@@ -68,47 +68,59 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!firestore) return;
     setLoading(true);
-    try {
-      const imageUrls: string[] = [];
-      for (const file of Array.from(values.images)) {
-        const storageRef = ref(storage, `listings/${breederId}/${Date.now()}-${file.name}`);
-        const snapshot = await uploadBytes(storageRef, file);
-        const downloadURL = await getDownloadURL(snapshot.ref);
-        imageUrls.push(downloadURL);
-      }
-      
-      const docRef = await addDoc(collection(firestore, 'listings'), {
-        breederId,
-        name: values.name,
-        breed: values.breed,
-        age: values.age,
-        price: values.price,
-        description: values.description,
-        imageUrls,
-        healthInfo: {
-          vaccinated: values.vaccinated,
-          dewormed: values.dewormed,
-          notes: values.healthNotes,
-        },
-        status: 'available',
-        createdAt: serverTimestamp(),
-      });
-      
-      toast({
-        title: 'Listing Created!',
-        description: 'Your puppy is now listed for adoption.',
-      });
-      router.push(`/listings/${docRef.id}`);
 
-    } catch (error) {
-      console.error(error);
-      toast({
-        variant: 'destructive',
-        title: 'Uh oh! Something went wrong.',
-        description: 'Could not create listing. Please try again.',
-      });
-    } finally {
-      setLoading(false);
+    try {
+        const imageUrls: string[] = [];
+        for (const file of Array.from(values.images)) {
+            const storageRef = ref(storage, `listings/${breederId}/${Date.now()}-${file.name}`);
+            const snapshot = await uploadBytes(storageRef, file);
+            const downloadURL = await getDownloadURL(snapshot.ref);
+            imageUrls.push(downloadURL);
+        }
+
+        const listingData = {
+            breederId,
+            name: values.name,
+            breed: values.breed,
+            age: values.age,
+            price: values.price,
+            description: values.description,
+            imageUrls,
+            healthInfo: {
+                vaccinated: values.vaccinated,
+                dewormed: values.dewormed,
+                notes: values.healthNotes,
+            },
+            status: 'available' as 'available' | 'pending' | 'sold',
+            createdAt: serverTimestamp(),
+        };
+
+        addDoc(collection(firestore, 'listings'), listingData)
+            .then((docRef) => {
+                toast({
+                    title: 'Listing Created!',
+                    description: 'Your puppy is now listed for adoption.',
+                });
+                router.push(`/listings/${docRef.id}`);
+            })
+            .catch(async (error) => {
+                const permissionError = new FirestorePermissionError({
+                    path: 'listings',
+                    operation: 'create',
+                    requestResourceData: listingData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+                setLoading(false);
+            });
+
+    } catch (uploadError) {
+        console.error("Image upload failed:", uploadError);
+        toast({
+            variant: 'destructive',
+            title: 'Image Upload Failed',
+            description: 'Could not upload images. Please try again.',
+        });
+        setLoading(false);
     }
   }
 
@@ -123,7 +135,7 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
                 <FormItem><FormLabel>Breed</FormLabel><FormControl><Input placeholder="e.g. Golden Retriever" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="age" render={({ field }) => (
-                <FormItem><FormLabel>Age (in months)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></Form.e>
+                <FormItem><FormLabel>Age (in months)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="price" render={({ field }) => (
                 <FormItem><FormLabel>Starting Price ($)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
