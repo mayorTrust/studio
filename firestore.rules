@@ -78,7 +78,8 @@ service cloud.firestore {
         return isOwner(breederId) && resource != null;
       }
       
-      allow read: if request.auth != null;
+      allow get: if request.auth != null;
+      allow list: if request.auth != null;
 
       allow create: if request.auth.uid != null && isOwner(request.resource.data.breederId);
       allow update: if isExistingOwner(resource.data.breederId);
