@@ -3,13 +3,14 @@
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { List, Trash2, Edit, AlertTriangle } from 'lucide-react';
+import { List, Trash2, Edit, AlertTriangle, ArrowLeft } from 'lucide-react';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, deleteDoc, doc } from 'firebase/firestore';
 import type { Listing } from '@/lib/types';
 import Image from 'next/image';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -70,7 +71,13 @@ export default function ManageListingsPage() {
   }
 
   const sortedListings = useMemo(() => {
-    return listings?.sort((a, b) => b.createdAt.toDate().getTime() - a.createdAt.toDate().getTime()) || [];
+    if (!listings) return [];
+    // Ensure createdAt exists and is a Timestamp before sorting
+    return [...listings].sort((a, b) => {
+        const timeA = a.createdAt?.toDate?.()?.getTime() || 0;
+        const timeB = b.createdAt?.toDate?.()?.getTime() || 0;
+        return timeB - timeA;
+    });
   }, [listings]);
 
   if (loading || listingsLoading || !user || userProfile?.role !== 'admin') {
@@ -95,6 +102,14 @@ export default function ManageListingsPage() {
         <h1 className="text-4xl font-bold font-headline flex items-center gap-3"><List />Manage Listings</h1>
         <p className="text-muted-foreground">Edit, view, or delete existing puppy listings.</p>
       </div>
+       <div className="mb-8">
+          <Button asChild variant="outline">
+            <Link href="/admin/dashboard">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Return to Dashboard
+            </Link>
+          </Button>
+        </div>
       <Card>
         <CardContent className="pt-6">
           <div className="space-y-4">
@@ -104,7 +119,7 @@ export default function ManageListingsPage() {
                   src={listing.imageUrls[0]}
                   width={80}
                   height={80}
-                  alt={listing.name}
+                  alt={listing.name || 'listing image'}
                   className="rounded-md object-cover aspect-square"
                 />
                 <div className="flex-1">
