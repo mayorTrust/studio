@@ -1,7 +1,6 @@
 'use client';
 import type { Listing } from '@/lib/types';
 import { ListingGrid } from '@/components/listings/listing-grid';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, where, or, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,7 +12,6 @@ import { Search, ArrowLeft, ArrowRight } from 'lucide-react';
 import { generateMockListings } from '@/lib/mock-data';
 
 const PAGE_SIZE = 10;
-const allMockListings = generateMockListings(30);
 
 function ListingsContainer() {
   const firestore = useFirestore();
@@ -23,7 +21,13 @@ function ListingsContainer() {
 
   const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
   const [submittedSearch, setSubmittedSearch] = useState(searchParams.get('search') || '');
+  const [allMockListings, setAllMockListings] = useState<Listing[]>([]);
   const currentPage = Number(searchParams.get('page')) || 1;
+
+  useEffect(() => {
+    // Generate mock listings only on the client-side to avoid hydration errors
+    setAllMockListings(generateMockListings(30));
+  }, []);
 
   useEffect(() => {
     setSearchQuery(searchParams.get('search') || '');
@@ -70,7 +74,7 @@ function ListingsContainer() {
       ? sourceListings.filter(
           (listing) =>
             listing.breed.toLowerCase().includes(submittedSearch.toLowerCase()) ||
-            listing.name.toLowerCase().includes(submittedSearch.toLowerCase())
+            (listing.name && listing.name.toLowerCase().includes(submittedSearch.toLowerCase()))
         )
       : sourceListings;
 
@@ -84,7 +88,7 @@ function ListingsContainer() {
       totalCount: filtered.length,
       totalPages: Math.ceil(filtered.length / PAGE_SIZE),
     };
-  }, [listings, submittedSearch, currentPage]);
+  }, [listings, allMockListings, submittedSearch, currentPage]);
 
 
   const { paginatedListings, totalCount, totalPages } = filteredAndPaginatedListings;
@@ -113,7 +117,7 @@ function ListingsContainer() {
         </form>
       </div>
 
-      {isLoading ? (
+      {isLoading || allMockListings.length === 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="space-y-2">

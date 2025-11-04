@@ -4,9 +4,20 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 const MOCK_NAMES = ['Buddy', 'Lucy', 'Max', 'Daisy', 'Rocky', 'Zoe', 'Charlie', 'Molly', 'Toby', 'Maggie', 'Bear', 'Sadie', 'Duke', 'Chloe', 'Jack', 'Sophie'];
 const MOCK_BREEDS = ['Golden Retriever', 'Corgi', 'French Bulldog', 'Siberian Husky', 'Dachshund', 'Poodle', 'German Shepherd', 'Beagle', 'Boxer', 'Labrador'];
 
+function pseudoRandom(seed: number) {
+    let value = seed;
+    return function() {
+        value = (value * 9301 + 49297) % 233280;
+        return value / 233280;
+    }
+}
+
 export function generateMockListings(count: number): Listing[] {
   const listings: Listing[] = [];
   const usedImages = new Set<string>();
+
+  // Use a fixed seed for consistent "random" generation
+  const rng = pseudoRandom(12345);
 
   for (let i = 0; i < count; i++) {
     const placeholderIndex = i % PlaceHolderImages.length;
@@ -22,21 +33,21 @@ export function generateMockListings(count: number): Listing[] {
     }
     usedImages.add(imageUrl);
     
-    const nameIndex = Math.floor(Math.random() * MOCK_NAMES.length);
-    const breedIndex = Math.floor(Math.random() * MOCK_BREEDS.length);
+    const nameIndex = Math.floor(rng() * MOCK_NAMES.length);
+    const breedIndex = Math.floor(rng() * MOCK_BREEDS.length);
 
     listings.push({
       id: String(i + 1),
       name: MOCK_NAMES[nameIndex],
       breed: MOCK_BREEDS[breedIndex],
-      age: Math.floor(Math.random() * 24) + 2, // 2 to 25 months
-      price: Math.floor(Math.random() * 2000) + 500, // 500 to 2499
+      age: Math.floor(rng() * 24) + 2, // 2 to 25 months
+      price: Math.floor(rng() * 2000) + 500, // 500 to 2499
       status: 'available',
       imageUrls: [imageUrl],
       breederId: `mock-breeder-${i}`,
       healthInfo: { 
-          vaccinated: Math.random() > 0.3, 
-          dewormed: Math.random() > 0.2, 
+          vaccinated: rng() > 0.3, 
+          dewormed: rng() > 0.2, 
           notes: 'A healthy and happy puppy.' 
       },
       createdAt: new Date() as any, // Mock data, so no real timestamp
