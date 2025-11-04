@@ -1,0 +1,264 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user in the PawPals application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user entity."
+        },
+        "role": {
+          "type": "string",
+          "description": "The user's role within the application ('buyer', 'breeder', or 'admin')."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL of the user's profile photo.",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "email"
+      ]
+    },
+    "Listing": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Listing",
+      "type": "object",
+      "description": "Represents a dog or litter listing in the PawPals marketplace.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the listing entity."
+        },
+        "breederId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Listing). The ID of the breeder who created the listing."
+        },
+        "breed": {
+          "type": "string",
+          "description": "The breed of the dog or litter."
+        },
+        "age": {
+          "type": "number",
+          "description": "The age of the dog or litter in months."
+        },
+        "price": {
+          "type": "number",
+          "description": "The price of the dog or litter."
+        },
+        "imageUrls": {
+          "type": "array",
+          "description": "An array of URLs for images of the dog or litter.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "healthInfo": {
+          "type": "string",
+          "description": "Health information about the dog."
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of the listing ('available', 'pending', 'sold')."
+        }
+      },
+      "required": [
+        "id",
+        "breederId",
+        "breed",
+        "age",
+        "price",
+        "imageUrls",
+        "healthInfo",
+        "status"
+      ]
+    },
+    "Bid": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Bid",
+      "type": "object",
+      "description": "Represents a bid on a listing.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the bid entity."
+        },
+        "listingId": {
+          "type": "string",
+          "description": "Reference to Listing. (Relationship: Listing 1:N Bid). The ID of the listing the bid is for."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Bid). The ID of the user who placed the bid."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of the bid."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The timestamp of when the bid was placed.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "listingId",
+        "userId",
+        "amount",
+        "timestamp"
+      ]
+    },
+    "Order": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Order",
+      "type": "object",
+      "description": "Represents a completed adoption/purchase.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the order entity."
+        },
+        "listingId": {
+          "type": "string",
+          "description": "Reference to Listing. (Relationship: Listing 1:N Order). The ID of the listing that was purchased."
+        },
+        "buyerId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Order). The ID of the user who made the purchase."
+        },
+        "sellerId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Order). The ID of the user who sold the listing (breeder)."
+        },
+        "orderDate": {
+          "type": "string",
+          "description": "The date and time the order was placed.",
+          "format": "date-time"
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "The total amount of the order."
+        }
+      },
+      "required": [
+        "id",
+        "listingId",
+        "buyerId",
+        "sellerId",
+        "orderDate",
+        "totalAmount"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Includes 'role' field ('buyer', 'breeder', or 'admin') for authorization.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/listings/{listingId}",
+        "definition": {
+          "entityName": "Listing",
+          "schema": {
+            "$ref": "#/backend/entities/Listing"
+          },
+          "description": "Stores dog/litter listings. Includes denormalized 'breederId' for authorization independence.",
+          "params": [
+            {
+              "name": "listingId",
+              "description": "The unique identifier for the listing."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/listings/{listingId}/bids/{bidId}",
+        "definition": {
+          "entityName": "Bid",
+          "schema": {
+            "$ref": "#/backend/entities/Bid"
+          },
+          "description": "Stores bids for each listing. Includes denormalized 'userId' for authorization independence.",
+          "params": [
+            {
+              "name": "listingId",
+              "description": "The unique identifier for the listing."
+            },
+            {
+              "name": "bidId",
+              "description": "The unique identifier for the bid."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/orders/{orderId}",
+        "definition": {
+          "entityName": "Order",
+          "schema": {
+            "$ref": "#/backend/entities/Order"
+          },
+          "description": "Stores completed adoptions/purchases. Includes denormalized 'buyerId' and 'sellerId' for authorization independence.",
+          "params": [
+            {
+              "name": "orderId",
+              "description": "The unique identifier for the order."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "roles_admin",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Collection to store admin user IDs. Existence of a document indicates admin role.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the PawPals application, focusing on user roles, listings, bids, and orders. The structure prioritizes authorization independence and simplifies security rules. User roles are managed using a dedicated collection for admin roles and denormalized fields within user documents for 'buyer' and 'breeder' roles. Listings are stored with denormalized breeder information, while bids are stored as a subcollection of listings. Orders track completed transactions. This design facilitates secure and scalable access control, enabling efficient queries and real-time updates.\n\n**Authorization Independence:** The `listings` collection includes the `breederId`, denormalizing the user ID. This eliminates the need to `get()` the user document in security rules to authorize access to listings. Similarly, bids include `userId`, avoiding `get()` calls to the user document. The orders collection includes both `buyerId` and `sellerId` to ensure authorization independence.\n\n**QAPs (Rules are not Filters):** The structural segregation of user roles and listings, along with the membership model (denormalized ownership), supports secure list operations. For example, listing all listings by a specific breeder only requires querying the `listings` collection with a `where` clause on `breederId`, without needing to check any parent documents. Admin roles are managed via document existence in /roles_admin/{uid}, which allows simpler rules and prevents filtering. The path-based ownership `/users/{userId}/...` supports efficient listing of user-owned data. Subcollections are avoided where possible in favor of fields in the root document."
+  }
+}
