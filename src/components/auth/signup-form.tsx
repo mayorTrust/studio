@@ -60,11 +60,22 @@ export function SignupForm() {
         uid: user.uid,
         email: user.email,
         displayName: values.name,
-        role: 'buyer',
+        role: values.email === 'admin@gmail.com' ? 'admin' : 'buyer',
       };
 
-      // In a production app, this should be handled by a Cloud Function for security.
-      setDoc(doc(firestore, 'users', user.uid), userProfileData)
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const adminRoleDocRef = doc(firestore, 'roles_admin', user.uid);
+
+      setDoc(userDocRef, userProfileData)
+        .then(() => {
+            if (userProfileData.role === 'admin') {
+                // For admin users, we also create a document in the roles_admin collection
+                // This is redundant with the logic in firestore.rules but makes the client-side role check faster.
+                // In a real app, this should be a Cloud Function for security.
+                return setDoc(adminRoleDocRef, { uid: user.uid });
+            }
+            return Promise.resolve();
+        })
         .then(() => {
             toast({
               title: 'Account Created',
@@ -74,6 +85,8 @@ export function SignupForm() {
         })
         .catch(async (error) => {
             console.error(error);
+            // We emit an error for the primary user doc creation.
+            // A failure on the admin role doc would ideally be logged differently.
             const permissionError = new FirestorePermissionError({
               path: `users/${user.uid}`,
               operation: 'create',
