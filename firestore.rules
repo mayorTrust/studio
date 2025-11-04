@@ -10,7 +10,7 @@
  *
  * Key Security Decisions:
  * - Strict user-ownership model for user profiles.
- * - Listings are publicly readable, but only the breeder can modify them.
+ * - Listings are publicly readable. Only the breeder can modify them, except for a buyer marking it as 'sold'.
  * - Orders can be created by authenticated users, but only read by the involved parties (buyer/seller).
  * - Admin role managed via document existence in `/roles_admin/{userId}`.
  *
@@ -44,18 +44,32 @@ service cloud.firestore {
      * @path /listings/{listingId}
      */
     match /listings/{listingId} {
-      function isOwner(breederId) {
-        return request.auth.uid == breederId;
-      }
-       function isExistingOwner() {
+      function isExistingOwner() {
         return request.auth.uid == resource.data.breederId;
+      }
+      
+      function isChangingStatusToSold() {
+        // Allow if the only field being changed is 'status' and its new value is 'sold'.
+        return request.resource.data.keys().hasOnly(['status']) && request.resource.data.status == 'sold';
+      }
+
+      function canUpdateListing() {
+        // The owner can update anything.
+        if (isExistingOwner()) {
+          return true;
+        }
+        // A non-owner (buyer) can only update the status to 'sold'.
+        if (request.auth != null) {
+          return isChangingStatusToSold();
+        }
+        return false;
       }
       
       allow get: if true;
       allow list: if true;
 
-      allow create: if request.auth != null && isOwner(request.resource.data.breederId);
-      allow update: if isExistingOwner();
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.breederId;
+      allow update: if canUpdateListing();
       allow delete: if isExistingOwner();
     }
 
