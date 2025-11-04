@@ -15,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '../ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { addDoc, collection, serverTimestamp, doc, getDoc, updateDoc } from 'firebase/firestore';
-import { useFirestore, useUser } from '@/firebase';
+import { useFirestore, useUser, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { Loader2, Heart, ShieldCheck, ShoppingCart } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
@@ -73,41 +73,51 @@ export function ListingDetail({ initialListing }: ListingDetailProps) {
     }
 
     setLoadingPurchase(true);
-    try {
-      // 1. Create an order document
-      const ordersRef = collection(firestore, 'orders');
-      await addDoc(ordersRef, {
-        listingId: listing.id,
-        buyerId: user.uid,
-        sellerId: listing.breederId,
-        totalAmount: listing.price,
-        orderDate: serverTimestamp(),
+
+    const orderData = {
+      listingId: listing.id,
+      buyerId: user.uid,
+      sellerId: listing.breederId,
+      totalAmount: listing.price,
+      orderDate: serverTimestamp(),
+    };
+    const ordersRef = collection(firestore, 'orders');
+    
+    addDoc(ordersRef, orderData)
+      .then(() => {
+        const listingRef = doc(firestore, 'listings', listing.id);
+        const listingUpdateData = { status: 'sold' };
+        
+        updateDoc(listingRef, listingUpdateData)
+          .then(() => {
+            setListing(prev => ({ ...prev, status: 'sold' }));
+            toast({
+              title: 'Congratulations!',
+              description: `You've successfully purchased ${listing.name}. Check your profile for order details.`,
+            });
+            router.push('/profile');
+          })
+          .catch(async (error) => {
+            console.error('Error updating listing status:', error);
+            const permissionError = new FirestorePermissionError({
+              path: `listings/${listing.id}`,
+              operation: 'update',
+              requestResourceData: listingUpdateData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            setLoadingPurchase(false);
+          });
+      })
+      .catch(async (error) => {
+        console.error('Error creating order:', error);
+        const permissionError = new FirestorePermissionError({
+          path: 'orders',
+          operation: 'create',
+          requestResourceData: orderData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        setLoadingPurchase(false);
       });
-
-      // 2. Update the listing status to 'sold'
-      const listingRef = doc(firestore, 'listings', listing.id);
-      await updateDoc(listingRef, { status: 'sold' });
-
-      // 3. Update local state
-      setListing(prev => ({ ...prev, status: 'sold' }));
-
-      toast({
-        title: 'Congratulations!',
-        description: `You've successfully purchased ${listing.name}. Check your profile for order details.`,
-      });
-
-      router.push('/profile');
-
-    } catch (error) {
-      console.error('Error during purchase:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'There was a problem with your purchase. Please try again.',
-      });
-    } finally {
-      setLoadingPurchase(false);
-    }
   };
 
   return (
