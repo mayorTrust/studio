@@ -3,46 +3,155 @@ import type { Listing } from '@/lib/types';
 import { ListingGrid } from '@/components/listings/listing-grid';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, or, orderBy } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import { useState, useEffect, useMemo } from 'react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Search, ArrowLeft, ArrowRight } from 'lucide-react';
+import { generateMockListings } from '@/lib/mock-data';
+
+const PAGE_SIZE = 10;
+const allMockListings = generateMockListings(30);
 
 function ListingsContainer() {
   const firestore = useFirestore();
-  const listingsQuery = useMemoFirebase(
-    () => firestore && query(collection(firestore, 'listings'), where('status', '==', 'available')),
-    [firestore]
-  );
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '');
+  const [submittedSearch, setSubmittedSearch] = useState(searchParams.get('search') || '');
+  const currentPage = Number(searchParams.get('page')) || 1;
+
+  useEffect(() => {
+    setSearchQuery(searchParams.get('search') || '');
+    setSubmittedSearch(searchParams.get('search') || '');
+  }, [searchParams]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const params = new URLSearchParams(searchParams);
+    if (searchQuery.trim()) {
+      params.set('search', searchQuery.trim());
+    } else {
+      params.delete('search');
+    }
+    params.set('page', '1'); // Reset to first page on new search
+    router.push(`${pathname}?${params.toString()}`);
+  };
+
+  const listingsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+
+    const baseQuery = collection(firestore, 'listings');
+    
+    if (submittedSearch) {
+        const lowerCaseSearch = submittedSearch.toLowerCase();
+        // Firestore does not support case-insensitive search natively or OR queries on different fields easily.
+        // This is a limitation. A more robust solution would use a search service like Algolia.
+        // For this example, we will query by breed and filter by name client-side.
+        return query(baseQuery, where('status', '==', 'available'));
+    }
+    
+    return query(baseQuery, where('status', '==', 'available'), orderBy('createdAt', 'desc'));
+
+  }, [firestore, submittedSearch]);
+  
   const { data: listings, isLoading } = useCollection<Listing>(listingsQuery);
+  
+  const filteredAndPaginatedListings = useMemo(() => {
+    // Start with either real data or mock data
+    const sourceListings = listings && listings.length > 0 ? listings : allMockListings;
+    
+    // Apply search filter
+    const filtered = submittedSearch
+      ? sourceListings.filter(
+          (listing) =>
+            listing.breed.toLowerCase().includes(submittedSearch.toLowerCase()) ||
+            listing.name.toLowerCase().includes(submittedSearch.toLowerCase())
+        )
+      : sourceListings;
 
-  if (isLoading) {
-    return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="space-y-2">
-            <Skeleton className="h-52 w-full" />
-            <Skeleton className="h-6 w-3/4" />
-            <Skeleton className="h-4 w-1/2" />
-          </div>
-        ))}
+    // Apply pagination
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+    const endIndex = startIndex + PAGE_SIZE;
+    const paginated = filtered.slice(startIndex, endIndex);
+
+    return {
+      paginatedListings: paginated,
+      totalCount: filtered.length,
+      totalPages: Math.ceil(filtered.length / PAGE_SIZE),
+    };
+  }, [listings, submittedSearch, currentPage]);
+
+
+  const { paginatedListings, totalCount, totalPages } = filteredAndPaginatedListings;
+
+
+  const handlePageChange = (newPage: number) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('page', newPage.toString());
+    router.push(`${pathname}?${params.toString()}`);
+  };
+
+  return (
+    <>
+      <div className="mb-8 max-w-xl mx-auto">
+        <form onSubmit={handleSearchSubmit} className="flex items-center space-x-2">
+          <Input 
+            type="search" 
+            placeholder="Search by breed or name..." 
+            className="flex-1"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <Button type="submit" size="icon" aria-label="Search">
+            <Search className="h-4 w-4" />
+          </Button>
+        </form>
       </div>
-    );
-  }
 
-  const displayListings = listings?.length ? listings : PlaceHolderImages.map((p, i) => ({
-    id: p.id,
-    name: ['Buddy', 'Lucy', 'Max', 'Daisy', 'Rocky', 'Zoe'][i] || 'Pup',
-    breed: ['Golden Retriever', 'Corgi', 'French Bulldog', 'Siberian Husky', 'Dachshund', 'Poodle'][i] || 'Mixed',
-    age: (i + 1) * 2,
-    price: 1200 + i * 150,
-    status: 'available',
-    imageUrls: [p.imageUrl],
-    breederId: 'mock-breeder-id',
-    healthInfo: { vaccinated: true, dewormed: true },
-    createdAt: new Date() as any, // Mock data, so no real timestamp
-    description: 'A very good dog.'
-  }));
+      {isLoading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="space-y-2">
+              <Skeleton className="h-52 w-full" />
+              <Skeleton className="h-6 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ListingGrid listings={paginatedListings} />
+      )}
 
-  return <ListingGrid listings={displayListings} />;
+      {totalCount > PAGE_SIZE && (
+        <div className="mt-12 flex justify-center items-center gap-4">
+          <Button
+            variant="outline"
+            onClick={() => handlePageChange(currentPage - 1)}
+            disabled={currentPage <= 1}
+          >
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Previous
+          </Button>
+          <span className="text-sm font-medium">
+            Page {currentPage} of {totalPages}
+          </span>
+          <Button
+            variant="outline"
+            onClick={() => handlePageChange(currentPage + 1)}
+            disabled={currentPage >= totalPages}
+          >
+            Next
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+        </div>
+      )}
+    </>
+  );
 }
 
 

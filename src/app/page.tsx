@@ -10,6 +10,8 @@ import { ListingGrid } from '@/components/listings/listing-grid';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 
 function FeaturedListings() {
@@ -44,7 +46,7 @@ function FeaturedListings() {
     status: 'available',
     imageUrls: [p.imageUrl],
     breederId: 'mock-breeder-id',
-    healthInfo: { vaccinated: true, dewormed: true },
+    healthInfo: { vaccinated: true, dewormed: true, notes: "A very good dog." },
     createdAt: new Date() as any, // Mock data, so no real timestamp
     description: 'A very good dog.'
   }));
@@ -53,6 +55,17 @@ function FeaturedListings() {
 }
 
 export default function HomePage() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const router = useRouter();
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      router.push(`/listings?search=${encodeURIComponent(searchQuery)}`);
+    } else {
+      router.push('/listings');
+    }
+  };
 
   return (
     <>
@@ -69,12 +82,18 @@ export default function HomePage() {
               The leading marketplace for adopting and bidding on your next furry companion, in real-time.
             </p>
             <div className="mt-8 flex flex-col items-center gap-4">
-              <div className="w-full max-w-xl flex items-center space-x-2">
-                <Input type="search" placeholder="Search by breed (e.g., Corgi)" className="flex-1" />
+              <form onSubmit={handleSearch} className="w-full max-w-xl flex items-center space-x-2">
+                <Input 
+                  type="search" 
+                  placeholder="Search by breed or name (e.g., Corgi)" 
+                  className="flex-1"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
                 <Button type="submit" size="icon" aria-label="Search">
                   <Search className="h-4 w-4" />
                 </Button>
-              </div>
+              </form>
               <Button asChild>
                 <Link href="/listings">
                   Browse All Pups <Bone className="ml-2 h-4 w-4" />
