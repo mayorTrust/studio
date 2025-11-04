@@ -110,6 +110,7 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
                     requestResourceData: listingData,
                 });
                 errorEmitter.emit('permission-error', permissionError);
+            }).finally(() => {
                 setLoading(false);
             });
 

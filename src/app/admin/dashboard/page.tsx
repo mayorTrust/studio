@@ -6,7 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard, List, PlusCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 
 
 export default function AdminDashboardPage() {
@@ -40,6 +42,22 @@ export default function AdminDashboardPage() {
         <h1 className="text-4xl font-bold font-headline flex items-center gap-3"><LayoutDashboard />Admin Dashboard</h1>
         <p className="text-muted-foreground">Welcome, {userProfile.displayName}! Create and manage listings from here.</p>
       </div>
+
+       <div className="mb-8 flex gap-4">
+          <Button asChild>
+            <Link href="/admin/dashboard">
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Create Listing
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/listings">
+              <List className="mr-2 h-4 w-4" />
+              Manage Listings
+            </Link>
+          </Button>
+        </div>
+        
       <Card>
         <CardHeader>
           <CardTitle>Create New Listing</CardTitle>
