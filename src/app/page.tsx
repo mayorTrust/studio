@@ -1,49 +1,58 @@
+'use client'
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, Bone } from 'lucide-react';
 import { ThreeLogo } from '@/components/three-logo';
-import { collection, getDocs, limit, query, where, Timestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { collection, query, where, limit } from 'firebase/firestore';
 import type { Listing } from '@/lib/types';
 import { ListingGrid } from '@/components/listings/listing-grid';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { Skeleton } from '@/components/ui/skeleton';
 
-async function getFeaturedListings(): Promise<Listing[]> {
-  // In a real app, you'd fetch from Firebase.
-  // For this prototype, we'll return mock data if Firestore is empty.
-  try {
-    const listingsRef = collection(db, 'listings');
-    const q = query(listingsRef, where('status', '==', 'available'), limit(4));
-    const querySnapshot = await getDocs(q);
 
-    if (querySnapshot.empty) {
-      // Return mock data if Firestore is empty
-      const mockListings: Listing[] = PlaceHolderImages.slice(0, 4).map((p, i) => ({
-        id: p.id,
-        name: ['Buddy', 'Lucy', 'Max', 'Daisy'][i],
-        breed: ['Golden Retriever', 'Corgi', 'French Bulldog', 'Siberian Husky'][i],
-        age: (i + 1) * 2,
-        price: 1200 + i * 150,
-        status: 'available',
-        imageUrls: [p.imageUrl],
-        breederId: 'mock-breeder-id',
-        healthInfo: { vaccinated: true, dewormed: true },
-        createdAt: Timestamp.now(),
-        description: 'A very good dog.'
-      }));
-      return mockListings;
-    }
-    
-    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Listing));
-  } catch (error) {
-    console.error("Error fetching listings: ", error);
-    return []; // Return empty on error
+function FeaturedListings() {
+  const firestore = useFirestore();
+
+  const listingsQuery = useMemoFirebase(
+    () => firestore && query(collection(firestore, 'listings'), where('status', '==', 'available'), limit(4)),
+    [firestore]
+  );
+  const { data: listings, isLoading } = useCollection<Listing>(listingsQuery);
+  
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="space-y-2">
+            <Skeleton className="h-52 w-full" />
+            <Skeleton className="h-6 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        ))}
+      </div>
+    );
   }
+
+  const displayListings = listings?.length ? listings : PlaceHolderImages.slice(0, 4).map((p, i) => ({
+    id: p.id,
+    name: ['Buddy', 'Lucy', 'Max', 'Daisy'][i],
+    breed: ['Golden Retriever', 'Corgi', 'French Bulldog', 'Siberian Husky'][i],
+    age: (i + 1) * 2,
+    price: 1200 + i * 150,
+    status: 'available',
+    imageUrls: [p.imageUrl],
+    breederId: 'mock-breeder-id',
+    healthInfo: { vaccinated: true, dewormed: true },
+    createdAt: new Date() as any, // Mock data, so no real timestamp
+    description: 'A very good dog.'
+  }));
+
+  return <ListingGrid listings={displayListings} />;
 }
 
-export default async function HomePage() {
-  const listings = await getFeaturedListings();
+export default function HomePage() {
 
   return (
     <>
@@ -79,7 +88,7 @@ export default async function HomePage() {
       <section className="py-12 md:py-20 bg-accent/50">
         <div className="container mx-auto px-4">
           <h2 className="text-3xl font-bold text-center font-headline mb-8">Pups Waiting For You</h2>
-          <ListingGrid listings={listings} />
+          <FeaturedListings />
           <div className="text-center mt-12">
             <Button asChild variant="outline">
               <Link href="/listings">View All Listings</Link>

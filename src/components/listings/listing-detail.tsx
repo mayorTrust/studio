@@ -15,7 +15,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import {
   addDoc,
@@ -23,14 +22,15 @@ import {
   onSnapshot,
   query,
   orderBy,
-  Timestamp,
   serverTimestamp,
+  doc,
+  getDoc
 } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { formatDistanceToNow } from 'date-fns';
-import { Skeleton } from '../ui/skeleton';
 import { Loader2, Heart, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import type { UserProfile } from '@/lib/types';
 
 interface ListingDetailProps {
   initialListing: Listing;
@@ -42,14 +42,17 @@ export function ListingDetail({ initialListing, initialBids }: ListingDetailProp
   const [bids, setBids] = useState<Bid[]>(initialBids);
   const [bidAmount, setBidAmount] = useState<number | ''>('');
   const [loadingBid, setLoadingBid] = useState(false);
-  const { user, userProfile, loading: authLoading } = useAuth();
+  const { user, isUserLoading } = useUser();
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const { toast } = useToast();
   const router = useRouter();
+  const firestore = useFirestore();
   
   const highestBid = bids.length > 0 ? Math.max(...bids.map(b => b.amount)) : listing.price;
 
   useEffect(() => {
-    const bidsRef = collection(db, 'listings', listing.id, 'bids');
+    if (!firestore) return;
+    const bidsRef = collection(firestore, 'listings', listing.id, 'bids');
     const q = query(bidsRef, orderBy('timestamp', 'desc'));
 
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
@@ -58,10 +61,24 @@ export function ListingDetail({ initialListing, initialBids }: ListingDetailProp
         newBids.push({ id: doc.id, ...doc.data() } as Bid);
       });
       setBids(newBids);
+    }, (error) => {
+        console.error("Error fetching bids: ", error);
     });
 
     return () => unsubscribe();
-  }, [listing.id]);
+  }, [listing.id, firestore]);
+
+  useEffect(() => {
+    if (user && firestore) {
+      getDoc(doc(firestore, "users", user.uid)).then(docSnap => {
+        if(docSnap.exists()){
+          setUserProfile(docSnap.data() as UserProfile)
+        }
+      })
+    } else {
+        setUserProfile(null);
+    }
+  }, [user, firestore])
 
   const handleBidSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,7 +103,7 @@ export function ListingDetail({ initialListing, initialBids }: ListingDetailProp
 
     setLoadingBid(true);
     try {
-      const bidsRef = collection(db, 'listings', listing.id, 'bids');
+      const bidsRef = collection(firestore, 'listings', listing.id, 'bids');
       await addDoc(bidsRef, {
         userId: user.uid,
         userDisplayName: userProfile.displayName || 'Anonymous',
@@ -170,7 +187,7 @@ export function ListingDetail({ initialListing, initialBids }: ListingDetailProp
                         className="flex-1"
                         min={highestBid + 1}
                       />
-                      <Button type="submit" disabled={loadingBid || authLoading}>
+                      <Button type="submit" disabled={loadingBid || isUserLoading}>
                         {loadingBid ? <Loader2 className="animate-spin" /> : 'Place Bid'}
                       </Button>
                     </div>
@@ -194,7 +211,7 @@ export function ListingDetail({ initialListing, initialBids }: ListingDetailProp
                     <div>
                       <p className="font-semibold">{bid.userDisplayName}</p>
                       <p className="text-sm text-muted-foreground">
-                        {bid.timestamp ? formatDistanceToNow(bid.timestamp.toDate()) + ' ago' : 'just now'}
+                        {bid.timestamp ? formatDistanceToNow(new Date(bid.timestamp.seconds * 1000)) + ' ago' : 'just now'}
                       </p>
                     </div>
                     <p className="font-bold text-lg">${bid.amount.toLocaleString()}</p>

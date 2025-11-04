@@ -1,21 +1,50 @@
 'use client';
 
 import { NewListingForm } from '@/components/listings/new-listing-form';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { doc, getDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import type { UserProfile } from '@/lib/types';
+
 
 export default function BreederDashboardPage() {
-  const { userProfile, loading } = useAuth();
+  const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && (!userProfile || userProfile.role !== 'breeder')) {
+    if (isUserLoading) return;
+    if (!user) {
       router.push('/');
+      return;
     }
-  }, [userProfile, loading, router]);
+
+    const userDocRef = doc(firestore, "users", user.uid);
+    getDoc(userDocRef).then(docSnap => {
+      if (docSnap.exists()) {
+        const profile = docSnap.data() as UserProfile
+        setUserProfile(profile);
+        if (profile.role !== 'breeder') {
+          router.push('/');
+        }
+      } else {
+        router.push('/');
+      }
+      setProfileLoading(false);
+    }).catch(() => {
+        router.push('/');
+        setProfileLoading(false);
+    })
+
+  }, [user, isUserLoading, router, firestore]);
+
+  const loading = isUserLoading || profileLoading;
 
   if (loading || !userProfile || userProfile.role !== 'breeder') {
     return (

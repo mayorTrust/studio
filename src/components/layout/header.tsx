@@ -2,9 +2,8 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { PawPrint, User as UserIcon, LogOut, LayoutDashboard } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
-import { auth } from '@/lib/firebase';
+import { PawPrint, LogOut, LayoutDashboard } from 'lucide-react';
+import { useUser, useFirestore } from '@/firebase';
 import { signOut } from 'firebase/auth';
 import {
   DropdownMenu,
@@ -16,9 +15,28 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '../ui/skeleton';
+import { useAuth } from '@/firebase';
+import { useEffect, useState } from 'react';
+import type { UserProfile } from '@/lib/types';
+import { doc, getDoc } from 'firebase/firestore';
 
 export function Header() {
-  const { user, userProfile, loading } = useAuth();
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const firestore = useFirestore();
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    if (user && firestore) {
+      const unsub = getDoc(doc(firestore, 'users', user.uid)).then(docSnap => {
+        if (docSnap.exists()) {
+          setUserProfile(docSnap.data() as UserProfile);
+        }
+      });
+    } else {
+        setUserProfile(null);
+    }
+  }, [user, firestore]);
 
   const handleLogout = async () => {
     try {
@@ -55,7 +73,7 @@ export function Header() {
         </div>
         <div className="flex flex-1 items-center justify-end space-x-4">
           <nav className="flex items-center space-x-2">
-            {loading ? (
+            {isUserLoading ? (
               <Skeleton className="h-8 w-20" />
             ) : user ? (
               <DropdownMenu>

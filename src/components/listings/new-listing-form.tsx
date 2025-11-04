@@ -13,7 +13,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '@/lib/firebase';
+import { useFirestore } from '@/firebase';
+import { getStorage } from 'firebase/storage';
 import { Loader2, Upload } from 'lucide-react';
 import Image from 'next/image';
 
@@ -38,6 +39,8 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const router = useRouter();
   const { toast } = useToast();
+  const firestore = useFirestore();
+  const storage = getStorage();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -63,6 +66,7 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!firestore) return;
     setLoading(true);
     try {
       const imageUrls: string[] = [];
@@ -73,7 +77,7 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
         imageUrls.push(downloadURL);
       }
       
-      const docRef = await addDoc(collection(db, 'listings'), {
+      const docRef = await addDoc(collection(firestore, 'listings'), {
         breederId,
         name: values.name,
         breed: values.breed,
@@ -119,7 +123,7 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
                 <FormItem><FormLabel>Breed</FormLabel><FormControl><Input placeholder="e.g. Golden Retriever" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="age" render={({ field }) => (
-                <FormItem><FormLabel>Age (in months)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Age (in months)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></Form.e>
             )} />
             <FormField control={form.control} name="price" render={({ field }) => (
                 <FormItem><FormLabel>Starting Price ($)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
