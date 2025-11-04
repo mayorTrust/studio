@@ -15,28 +15,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Skeleton } from '../ui/skeleton';
+import { useAuth as useAppAuth } from '@/hooks/use-auth';
 import { useAuth } from '@/firebase';
-import { useEffect, useState } from 'react';
-import type { UserProfile } from '@/lib/types';
-import { doc, getDoc } from 'firebase/firestore';
 
 export function Header() {
   const { user, isUserLoading } = useUser();
+  const { userProfile, loading: profileLoading } = useAppAuth();
   const auth = useAuth();
-  const firestore = useFirestore();
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-
-  useEffect(() => {
-    if (user && firestore) {
-      const unsub = getDoc(doc(firestore, 'users', user.uid)).then(docSnap => {
-        if (docSnap.exists()) {
-          setUserProfile(docSnap.data() as UserProfile);
-        }
-      });
-    } else {
-        setUserProfile(null);
-    }
-  }, [user, firestore]);
 
   const handleLogout = async () => {
     try {
@@ -53,6 +38,8 @@ export function Header() {
       .map((n) => n[0])
       .join('');
   };
+  
+  const isLoading = isUserLoading || profileLoading;
 
   return (
     <header className="sticky top-0 z-40 w-full border-b bg-background/80 backdrop-blur-sm">
@@ -73,7 +60,7 @@ export function Header() {
         </div>
         <div className="flex flex-1 items-center justify-end space-x-4">
           <nav className="flex items-center space-x-2">
-            {isUserLoading ? (
+            {isLoading ? (
               <Skeleton className="h-8 w-20" />
             ) : user ? (
               <DropdownMenu>
@@ -103,7 +90,15 @@ export function Header() {
                     <DropdownMenuItem asChild>
                       <Link href="/dashboard/breeder">
                         <LayoutDashboard className="mr-2 h-4 w-4" />
-                        <span>Dashboard</span>
+                        <span>Breeder Dashboard</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {userProfile?.role === 'admin' && (
+                    <DropdownMenuItem asChild>
+                      <Link href="/admin/dashboard">
+                        <LayoutDashboard className="mr-2 h-4 w-4" />
+                        <span>Admin Dashboard</span>
                       </Link>
                     </DropdownMenuItem>
                   )}

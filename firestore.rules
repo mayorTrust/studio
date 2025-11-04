@@ -10,8 +10,8 @@
  *
  * Key Security Decisions:
  * - Strict user-ownership model for user profiles.
- * - Listings are publicly readable. Only the breeder can modify them, except for a buyer marking it as 'sold'.
- * - Orders can be created by authenticated users, but only read by the involved parties (buyer/seller).
+ * - Listings are publicly readable. Only the breeder or an admin can create/modify them, except for a buyer marking it as 'sold'.
+ * - Orders can be created by authenticated users, but only read by the involved parties (buyer/seller) or an admin.
  * - Admin role managed via document existence in `/roles_admin/{userId}`.
  *
  * Denormalization for Authorization:
@@ -22,21 +22,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
     /**
      * @description Secure user profiles under /users/{userId}.
      * @path /users/{userId}
      */
     match /users/{userId} {
-      function isOwner() {
-        return request.auth.uid == userId;
-      }
+      allow get: if request.auth != null;
+      allow list: if isAdmin();
       
-      allow get: if true;
-      allow list: if false;
-
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if isOwner();
-      allow delete: if isOwner();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) || isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     /**
@@ -44,33 +48,34 @@ service cloud.firestore {
      * @path /listings/{listingId}
      */
     match /listings/{listingId} {
-      function isExistingOwner() {
+      function isBreeder() {
+        return request.auth.uid == request.resource.data.breederId;
+      }
+
+      function isExistingBreeder() {
         return request.auth.uid == resource.data.breederId;
       }
       
       function isChangingStatusToSold() {
-        // Allow if the only field being changed is 'status' and its new value is 'sold'.
-        return request.resource.data.keys().hasOnly(['status']) && request.resource.data.status == 'sold';
+        let incomingData = request.resource.data;
+        return incomingData.keys().hasOnly(['status']) && incomingData.status == 'sold';
       }
 
       function canUpdateListing() {
-        // The owner can update anything.
-        if (isExistingOwner()) {
+        if (isExistingBreeder() || isAdmin()) {
           return true;
         }
-        // A non-owner (buyer) can only update the status to 'sold'.
         if (request.auth != null) {
           return isChangingStatusToSold();
         }
         return false;
       }
       
-      allow get: if true;
-      allow list: if true;
+      allow get, list: if true;
 
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.breederId;
+      allow create: if request.auth != null && (isBreeder() || isAdmin());
       allow update: if canUpdateListing();
-      allow delete: if isExistingOwner();
+      allow delete: if isExistingBreeder() || isAdmin();
     }
 
     /**
@@ -78,15 +83,14 @@ service cloud.firestore {
      * @path /orders/{orderId}
      */
     match /orders/{orderId} {
-      // An order can be read by the buyer or the seller.
-      allow get, list: if request.auth != null && (request.auth.uid == resource.data.buyerId || request.auth.uid == resource.data.sellerId);
+      // An order can be read by the buyer, the seller or an admin.
+      allow get, list: if request.auth != null && (request.auth.uid == resource.data.buyerId || request.auth.uid == resource.data.sellerId || isAdmin());
       
       // An order can only be created by the authenticated user who is the buyer.
       allow create: if request.auth != null && request.auth.uid == request.resource.data.buyerId;
 
       // Orders cannot be updated or deleted from the client-side.
-      allow update: if false;
-      allow delete: if false;
+      allow update, delete: if false;
     }
 
      /**
@@ -94,16 +98,9 @@ service cloud.firestore {
      * @path /roles_admin/{userId}
      */
     match /roles_admin/{userId} {
-      function isAdmin() {
-        return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
-      }
-
       allow get: if request.auth != null;
-      allow list: if false;
-
-      allow create: if isAdmin();
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
   }
 }
