@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Search, Bone } from 'lucide-react';
 import { ThreeLogo } from '@/components/three-logo';
-import { collection, query, where, limit } from 'firebase/firestore';
+import { collection, query, limit } from 'firebase/firestore';
 import type { Listing } from '@/lib/types';
 import { ListingGrid } from '@/components/listings/listing-grid';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -12,16 +12,18 @@ import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { generateMockListings } from '@/lib/mock-data';
 
 
 function FeaturedListings() {
   const firestore = useFirestore();
 
   const listingsQuery = useMemoFirebase(
-    () => firestore && query(collection(firestore, 'listings'), where('status', '==', 'available'), limit(4)),
+    () => firestore && query(collection(firestore, 'listings'), limit(4)),
     [firestore]
   );
   const { data: listings, isLoading } = useCollection<Listing>(listingsQuery);
+  const [mockListings] = useState(() => generateMockListings(4));
   
   if (isLoading) {
     return (
@@ -37,19 +39,7 @@ function FeaturedListings() {
     );
   }
 
-  const displayListings = listings?.length ? listings : PlaceHolderImages.slice(0, 4).map((p, i) => ({
-    id: p.id,
-    name: ['Buddy', 'Lucy', 'Max', 'Daisy'][i],
-    breed: ['Golden Retriever', 'Corgi', 'French Bulldog', 'Siberian Husky'][i],
-    age: (i + 1) * 2,
-    price: 1200 + i * 150,
-    status: 'available',
-    imageUrls: [p.imageUrl],
-    breederId: 'mock-breeder-id',
-    healthInfo: { vaccinated: true, dewormed: true, notes: "A very good dog." },
-    createdAt: new Date() as any, // Mock data, so no real timestamp
-    description: 'A very good dog.'
-  }));
+  const displayListings = listings?.length ? listings : mockListings;
 
   return <ListingGrid listings={displayListings} />;
 }

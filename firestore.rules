@@ -49,7 +49,7 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
 
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.uid;
       allow update: if isOwner();
       allow delete: if isOwner();
     }
@@ -74,16 +74,16 @@ service cloud.firestore {
       function isOwner(breederId) {
         return request.auth.uid == breederId;
       }
-       function isExistingOwner(breederId) {
-        return isOwner(breederId) && resource != null;
+       function isExistingOwner() {
+        return request.auth.uid == resource.data.breederId;
       }
       
       allow get: if true;
       allow list: if true;
 
-      allow create: if request.auth.uid != null && isOwner(request.resource.data.breederId);
-      allow update: if isExistingOwner(resource.data.breederId);
-      allow delete: if isExistingOwner(resource.data.breederId);
+      allow create: if request.auth != null && isOwner(request.resource.data.breederId);
+      allow update: if isExistingOwner();
+      allow delete: if isExistingOwner();
     }
 
     /**

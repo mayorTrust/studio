@@ -2,7 +2,7 @@
 import type { Listing } from '@/lib/types';
 import { ListingGrid } from '@/components/listings/listing-grid';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where, or, orderBy } from 'firebase/firestore';
+import { collection, query } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useState, useEffect, useMemo } from 'react';
@@ -48,20 +48,8 @@ function ListingsContainer() {
 
   const listingsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-
-    const baseQuery = collection(firestore, 'listings');
-    
-    if (submittedSearch) {
-        const lowerCaseSearch = submittedSearch.toLowerCase();
-        // Firestore does not support case-insensitive search natively or OR queries on different fields easily.
-        // This is a limitation. A more robust solution would use a search service like Algolia.
-        // For this example, we will query by breed and filter by name client-side.
-        return query(baseQuery, where('status', '==', 'available'));
-    }
-    
-    return query(baseQuery, where('status', '==', 'available'), orderBy('createdAt', 'desc'));
-
-  }, [firestore, submittedSearch]);
+    return query(collection(firestore, 'listings'));
+  }, [firestore]);
   
   const { data: listings, isLoading } = useCollection<Listing>(listingsQuery);
   
@@ -73,7 +61,7 @@ function ListingsContainer() {
     const filtered = submittedSearch
       ? sourceListings.filter(
           (listing) =>
-            listing.breed.toLowerCase().includes(submittedSearch.toLowerCase()) ||
+            (listing.breed && listing.breed.toLowerCase().includes(submittedSearch.toLowerCase())) ||
             (listing.name && listing.name.toLowerCase().includes(submittedSearch.toLowerCase()))
         )
       : sourceListings;
@@ -117,7 +105,7 @@ function ListingsContainer() {
         </form>
       </div>
 
-      {isLoading || allMockListings.length === 0 ? (
+      {(isLoading && (!listings || listings.length === 0)) || allMockListings.length === 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="space-y-2">
