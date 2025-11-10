@@ -108,11 +108,7 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
         });
         
         // Use the admin listings page if it's an admin, otherwise go to detail page
-        if (router) {
-            router.push(`/admin/listings`);
-        } else {
-            router.push(`/listings/${docRef.id}`);
-        }
+        router.push(`/listings/${docRef.id}`);
 
     } catch (error) {
         console.error("Operation failed:", error);
@@ -158,7 +154,7 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
         </div>
 
         <FormField control={form.control} name="description" render={({ field }) => (
-            <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="Tell everyone about this lovely pup..." {...field} /></FormControl><FormMessage /></FormMessage></FormItem>
+            <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="Tell everyone about this lovely pup..." {...field} /></FormControl><FormMessage /></FormItem>
         )} />
         
         <div>
