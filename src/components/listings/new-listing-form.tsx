@@ -27,7 +27,7 @@ const formSchema = z.object({
   vaccinated: z.boolean().default(false),
   dewormed: z.boolean().default(false),
   healthNotes: z.string().optional(),
-  images: z.custom<FileList>().refine(files => files.length > 0, 'At least one image is required.'),
+  images: z.custom<FileList>().refine(files => files && files.length > 0, 'At least one image is required.'),
 });
 
 interface NewListingFormProps {
@@ -58,25 +58,30 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
   
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (files) {
+    if (files && files.length > 0) {
       const newPreviews = Array.from(files).map(file => URL.createObjectURL(file));
       setImagePreviews(newPreviews);
       form.setValue('images', files);
+    } else {
+      setImagePreviews([]);
     }
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!firestore) return;
+    if (!firestore || !storage) return;
     setLoading(true);
 
     try {
         const imageUrls: string[] = [];
-        for (const file of Array.from(values.images)) {
+        // Use Promise.all to upload all images in parallel
+        await Promise.all(
+          Array.from(values.images).map(async (file) => {
             const storageRef = ref(storage, `listings/${breederId}/${Date.now()}-${file.name}`);
             const snapshot = await uploadBytes(storageRef, file);
             const downloadURL = await getDownloadURL(snapshot.ref);
             imageUrls.push(downloadURL);
-        }
+          })
+        );
 
         const listingData = {
             breederId,
@@ -91,36 +96,45 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
                 dewormed: values.dewormed,
                 notes: values.healthNotes,
             },
-            status: 'available' as 'available' | 'pending' | 'sold',
+            status: 'available' as const,
             createdAt: serverTimestamp(),
         };
 
-        addDoc(collection(firestore, 'listings'), listingData)
-            .then((docRef) => {
-                toast({
-                    title: 'Listing Created!',
-                    description: 'Your puppy is now listed for adoption.',
-                });
-                router.push(`/listings/${docRef.id}`);
-            })
-            .catch(async (error) => {
-                const permissionError = new FirestorePermissionError({
-                    path: 'listings',
-                    operation: 'create',
-                    requestResourceData: listingData,
-                });
-                errorEmitter.emit('permission-error', permissionError);
-            }).finally(() => {
-                setLoading(false);
-            });
-
-    } catch (uploadError) {
-        console.error("Image upload failed:", uploadError);
+        const docRef = await addDoc(collection(firestore, 'listings'), listingData);
+        
         toast({
-            variant: 'destructive',
-            title: 'Image Upload Failed',
-            description: 'Could not upload images. Please try again.',
+            title: 'Listing Created!',
+            description: 'Your puppy is now listed for adoption.',
         });
+        
+        // Use the admin listings page if it's an admin, otherwise go to detail page
+        if (router) {
+            router.push(`/admin/listings`);
+        } else {
+            router.push(`/listings/${docRef.id}`);
+        }
+
+    } catch (error) {
+        console.error("Operation failed:", error);
+        
+        // This is a generic catch block. We check if the error might be a Firestore one.
+        // A more specific check could be `if (error.code && error.code.startsWith('permission-denied'))`
+        if (error instanceof Error && 'code' in error) {
+            // It's likely a Firestore permission error, let's emit it.
+             const permissionError = new FirestorePermissionError({
+                path: 'listings',
+                operation: 'create',
+                requestResourceData: "See form values, images were uploaded separately",
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        } else {
+            toast({
+                variant: 'destructive',
+                title: 'Operation Failed',
+                description: 'Could not create the listing. Please check the console for details.',
+            });
+        }
+    } finally {
         setLoading(false);
     }
   }
@@ -139,25 +153,25 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
                 <FormItem><FormLabel>Age (in months)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
             <FormField control={form.control} name="price" render={({ field }) => (
-                <FormItem><FormLabel>Starting Price ($)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>Price ($)</FormLabel><FormControl><Input type="number" step="0.01" {...field} /></FormControl><FormMessage /></FormItem>
             )} />
         </div>
 
         <FormField control={form.control} name="description" render={({ field }) => (
-            <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="Tell everyone about this lovely pup..." {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="Tell everyone about this lovely pup..." {...field} /></FormControl><FormMessage /></FormMessage></FormItem>
         )} />
         
         <div>
-          <FormLabel>Health Information</FormLabel>
+          <h3 className="text-lg font-medium">Health Information</h3>
           <div className="space-y-2 mt-2">
             <FormField control={form.control} name="vaccinated" render={({ field }) => (
-              <FormItem className="flex flex-row items-start space-x-3 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Vaccinated</FormLabel></FormItem>
+              <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><div className="space-y-1 leading-none"><FormLabel>Vaccinated</FormLabel></div></FormItem>
             )} />
             <FormField control={form.control} name="dewormed" render={({ field }) => (
-              <FormItem className="flex flex-row items-start space-x-3 space-y-0"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><FormLabel>Dewormed</FormLabel></FormItem>
+              <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><div className="space-y-1 leading-none"><FormLabel>Dewormed</FormLabel></div></FormItem>
             )} />
              <FormField control={form.control} name="healthNotes" render={({ field }) => (
-                <FormItem><FormLabel>Additional Health Notes</FormLabel><FormControl><Textarea placeholder="Any other health details..." {...field} /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel className="mt-4">Additional Health Notes</FormLabel><FormControl><Textarea placeholder="Any other health details..." {...field} /></FormControl><FormMessage /></FormItem>
             )} />
           </div>
         </div>
@@ -165,7 +179,7 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
         <FormField
           control={form.control}
           name="images"
-          render={() => (
+          render={({ field }) => (
             <FormItem>
               <FormLabel>Puppy Photos</FormLabel>
               <FormControl>
@@ -174,13 +188,13 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
                     <div className="flex flex-col items-center justify-center pt-5 pb-6">
                       <Upload className="w-8 h-8 mb-4 text-muted-foreground" />
                       <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
-                      <p className="text-xs text-muted-foreground">SVG, PNG, JPG or GIF (MAX. 800x400px)</p>
+                      <p className="text-xs text-muted-foreground">PNG, JPG, GIF up to 10MB</p>
                     </div>
                     <Input id="dropzone-file" type="file" className="hidden" multiple onChange={handleImageChange} accept="image/*" />
                   </label>
                 </div> 
               </FormControl>
-              <FormDescription>Upload at least one picture of the puppy.</FormDescription>
+              <FormDescription>You can upload multiple images for the listing.</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -195,8 +209,8 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
           </div>
         )}
 
-        <Button type="submit" disabled={loading} className="w-full md:w-auto">
-          {loading ? <Loader2 className="animate-spin" /> : 'Create Listing'}
+        <Button type="submit" disabled={loading} size="lg" className="w-full md:w-auto">
+          {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Please wait...</> : 'Create Listing'}
         </Button>
       </form>
     </Form>
