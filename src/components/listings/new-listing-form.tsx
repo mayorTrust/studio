@@ -69,7 +69,7 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setLoading(true);
-    
+
     if (!firestore || !storage) {
         toast({
             variant: 'destructive',
@@ -108,32 +108,32 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
             createdAt: serverTimestamp(),
         };
 
-        const docRef = await addDoc(collection(firestore, 'listings'), listingData);
-        
-        toast({
-            title: 'Listing Created!',
-            description: 'Your puppy is now listed for adoption.',
-        });
-        
-        router.push(`/listings/${docRef.id}`);
+        const listingsCollectionRef = collection(firestore, 'listings');
+        addDoc(listingsCollectionRef, listingData)
+            .then((docRef) => {
+                toast({
+                    title: 'Listing Created!',
+                    description: 'Your puppy is now listed for adoption.',
+                });
+                router.push(`/listings/${docRef.id}`);
+            })
+            .catch((error) => {
+                console.error("Error creating listing document:", error);
+                const permissionError = new FirestorePermissionError({
+                    path: 'listings',
+                    operation: 'create',
+                    requestResourceData: listingData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
 
     } catch (error) {
-        console.error("Operation failed:", error);
-        
-        if (error instanceof Error && 'code' in error) {
-             const permissionError = new FirestorePermissionError({
-                path: 'listings',
-                operation: 'create',
-                requestResourceData: "See form values, images were uploaded separately",
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        } else {
-            toast({
-                variant: 'destructive',
-                title: 'Operation Failed',
-                description: 'Could not create the listing. Please check the console for details.',
-            });
-        }
+        console.error("Operation failed during image upload or data preparation:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Operation Failed',
+            description: 'Could not create the listing. Please check the console for details.',
+        });
     } finally {
         setLoading(false);
     }
