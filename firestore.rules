@@ -49,10 +49,12 @@ service cloud.firestore {
      */
     match /listings/{listingId} {
       function isBreeder() {
+        // For new documents, check the incoming data.
         return request.auth.uid == request.resource.data.breederId;
       }
 
       function isExistingBreeder() {
+        // For existing documents, check the current data.
         return request.auth.uid == resource.data.breederId;
       }
       

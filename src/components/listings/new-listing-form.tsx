@@ -70,68 +70,69 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setLoading(true);
     try {
-        if (!firestore || !storage) {
-            toast({
-                variant: 'destructive',
-                title: 'Connection Error',
-                description: 'Could not connect to Firebase services. Please try again later.',
-            });
-            return; // Exit early but finally block will still run
-        }
-
-        const imageUrls: string[] = [];
-        await Promise.all(
-          Array.from(values.images).map(async (file) => {
-            const storageRef = ref(storage, `listings/${breederId}/${Date.now()}-${file.name}`);
-            const snapshot = await uploadBytes(storageRef, file);
-            const downloadURL = await getDownloadURL(snapshot.ref);
-            imageUrls.push(downloadURL);
-          })
-        );
-
-        const listingData = {
-            breederId,
-            name: values.name,
-            breed: values.breed,
-            age: values.age,
-            price: values.price,
-            description: values.description,
-            imageUrls,
-            healthInfo: {
-                vaccinated: values.vaccinated,
-                dewormed: values.dewormed,
-                notes: values.healthNotes,
-            },
-            status: 'available' as const,
-            createdAt: serverTimestamp(),
-        };
-
-        const listingsCollectionRef = collection(firestore, 'listings');
-        addDoc(listingsCollectionRef, listingData)
-            .then((docRef) => {
-                toast({
-                    title: 'Listing Created!',
-                    description: 'Your puppy is now listed for adoption.',
-                });
-                router.push(`/listings/${docRef.id}`);
-            })
-            .catch((error) => {
-                console.error("Error creating listing document:", error);
-                const permissionError = new FirestorePermissionError({
-                    path: 'listings',
-                    operation: 'create',
-                    requestResourceData: listingData,
-                });
-                errorEmitter.emit('permission-error', permissionError);
-            });
-
-    } catch (error) {
-        console.error("Operation failed during image upload or data preparation:", error);
+      if (!firestore || !storage) {
         toast({
             variant: 'destructive',
-            title: 'Operation Failed',
-            description: 'Could not create the listing. Please check the console for details.',
+            title: 'Connection Error',
+            description: 'Could not connect to Firebase services. Please try again later.',
         });
+        return; 
+      }
+
+      const imageUrls: string[] = [];
+      await Promise.all(
+        Array.from(values.images).map(async (file) => {
+          const storageRef = ref(storage, `listings/${breederId}/${Date.now()}-${file.name}`);
+          const snapshot = await uploadBytes(storageRef, file);
+          const downloadURL = await getDownloadURL(snapshot.ref);
+          imageUrls.push(downloadURL);
+        })
+      );
+
+      const listingData = {
+          breederId,
+          name: values.name,
+          breed: values.breed,
+          age: values.age,
+          price: values.price,
+          description: values.description,
+          imageUrls,
+          healthInfo: {
+              vaccinated: values.vaccinated,
+              dewormed: values.dewormed,
+              notes: values.healthNotes,
+          },
+          status: 'available' as const,
+          createdAt: serverTimestamp(),
+      };
+
+      const listingsCollectionRef = collection(firestore, 'listings');
+      const docRef = await addDoc(listingsCollectionRef, listingData).catch((error) => {
+        // This will catch permission errors during the addDoc call
+        console.error("Error creating listing document:", error);
+        const permissionError = new FirestorePermissionError({
+            path: 'listings',
+            operation: 'create',
+            requestResourceData: listingData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        // We throw the error to be caught by the outer try/catch block
+        throw error;
+      });
+
+      toast({
+          title: 'Listing Created!',
+          description: 'Your puppy is now listed for adoption.',
+      });
+      router.push(`/listings/${docRef.id}`);
+
+    } catch (error) {
+      // This will catch errors from image upload or the re-thrown error from addDoc
+      toast({
+          variant: 'destructive',
+          title: 'Operation Failed',
+          description: 'Could not create the listing. Please check your permissions or network.',
+      });
     } finally {
         setLoading(false);
     }
