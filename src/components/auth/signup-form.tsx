@@ -60,7 +60,7 @@ export function SignupForm() {
         uid: user.uid,
         email: user.email,
         displayName: values.name,
-        role: values.email === 'admin@gmail.com' || values.email === 'admin00@gmail.com' ? 'admin' : 'buyer',
+        role: values.email === 'admin@gmail.com' || values.email === 'admin00@gmail.com' || values.email === 'admin01@gmail.com' ? 'admin' : 'buyer',
       };
 
       const userDocRef = doc(firestore, 'users', user.uid);
