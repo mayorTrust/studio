@@ -34,7 +34,7 @@ describe('NewListingForm', () => {
     // Mock the firestore document creation
     addDocMock.mockResolvedValue({ id: 'new-doc-id' });
 
-    // Mock window.URL.createObjectURL
+    // Mock window.URL.createObjectURL as it's not available in jsdom
     window.URL.createObjectURL = jest.fn(() => 'blob:http://localhost/mock-preview-url');
     window.URL.revokeObjectURL = jest.fn();
   });
@@ -42,34 +42,34 @@ describe('NewListingForm', () => {
   it('should capture form data, upload images, and save the listing to Firestore', async () => {
     render(<NewListingForm breederId="test-breeder-123" />);
 
-    // 1. Check that data is gotten from the form
+    // 1. Fill out the form fields
     fireEvent.change(screen.getByLabelText(/Puppy's Name/i), { target: { value: 'Fido' } });
     fireEvent.change(screen.getByLabelText(/Breed/i), { target: { value: 'Corgi' } });
     fireEvent.change(screen.getByLabelText(/Age \(in months\)/i), { target: { value: '3' } });
     fireEvent.change(screen.getByLabelText(/Price \(\$\)/i), { target: { value: '1500' } });
     fireEvent.change(screen.getByLabelText(/Description/i), { target: { value: 'A very good and fluffy boy.' } });
     
-    // Find the checkbox by its role and associated label text
+    // Click the checkbox for 'Vaccinated'
     fireEvent.click(screen.getByRole('checkbox', { name: /Vaccinated/i }));
     
     // Simulate file upload
     const imageFile = new File(['(⌐□_□)'], 'fido.png', { type: 'image/png' });
-    // The input is visually hidden, but querySelector can find it.
-    const fileInput = screen.getByLabelText(/Puppy Photos/i).querySelector('input[type="file"]') as HTMLInputElement;
-    fireEvent.change(fileInput, { target: { files: [imageFile] } });
+    const fileInput = screen.getByLabelText(/Puppy Photos/i);
+    await waitFor(() => {
+        fireEvent.change(fileInput, { target: { files: [imageFile] } });
+    })
 
     // Submit the form
     fireEvent.click(screen.getByRole('button', { name: /Create Listing/i }));
 
-    // Wait for async operations to complete
+    // 2. Assert image upload was attempted
     await waitFor(() => {
-      // 2. Test if the image was uploaded successfully
       expect(uploadBytesMock).toHaveBeenCalledTimes(1);
       expect(uploadBytesMock).toHaveBeenCalledWith(expect.any(Object), imageFile);
       expect(getDownloadURLMock).toHaveBeenCalledTimes(1);
     });
 
-    // 3. Test that the data is sent to Firebase
+    // 3. Assert that the data was sent to Firestore correctly
     await waitFor(() => {
       expect(addDocMock).toHaveBeenCalledTimes(1);
       
@@ -78,7 +78,7 @@ describe('NewListingForm', () => {
         name: 'Fido',
         breed: 'Corgi',
         age: 3,
-        price: 1500, // Ensure this is a number to match coercion
+        price: 1500,
         description: 'A very good and fluffy boy.',
         imageUrls: ['http://mock-url.com/image.jpg'],
         healthInfo: {
