@@ -45,13 +45,16 @@ describe('NewListingForm', () => {
     // 1. Check that data is gotten from the form
     fireEvent.change(screen.getByLabelText(/Puppy's Name/i), { target: { value: 'Fido' } });
     fireEvent.change(screen.getByLabelText(/Breed/i), { target: { value: 'Corgi' } });
-    fireEvent.change(screen.getByLabelText(/Age/i), { target: { value: '3' } });
-    fireEvent.change(screen.getByLabelText(/Price/i), { target: { value: '1500' } });
+    fireEvent.change(screen.getByLabelText(/Age \(in months\)/i), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText(/Price \(\$\)/i), { target: { value: '1500' } });
     fireEvent.change(screen.getByLabelText(/Description/i), { target: { value: 'A very good and fluffy boy.' } });
-    fireEvent.click(screen.getByLabelText(/Vaccinated/i));
+    
+    // Find the checkbox by its role and associated label text
+    fireEvent.click(screen.getByRole('checkbox', { name: /Vaccinated/i }));
     
     // Simulate file upload
     const imageFile = new File(['(⌐□_□)'], 'fido.png', { type: 'image/png' });
+    // The input is visually hidden, but querySelector can find it.
     const fileInput = screen.getByLabelText(/Puppy Photos/i).querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(fileInput, { target: { files: [imageFile] } });
 
