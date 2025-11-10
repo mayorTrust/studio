@@ -68,12 +68,20 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
   };
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!firestore || !storage) return;
     setLoading(true);
+    
+    if (!firestore || !storage) {
+        toast({
+            variant: 'destructive',
+            title: 'Connection Error',
+            description: 'Could not connect to Firebase services. Please try again later.',
+        });
+        setLoading(false);
+        return;
+    }
 
     try {
         const imageUrls: string[] = [];
-        // Use Promise.all to upload all images in parallel
         await Promise.all(
           Array.from(values.images).map(async (file) => {
             const storageRef = ref(storage, `listings/${breederId}/${Date.now()}-${file.name}`);
@@ -107,16 +115,12 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
             description: 'Your puppy is now listed for adoption.',
         });
         
-        // Use the admin listings page if it's an admin, otherwise go to detail page
         router.push(`/listings/${docRef.id}`);
 
     } catch (error) {
         console.error("Operation failed:", error);
         
-        // This is a generic catch block. We check if the error might be a Firestore one.
-        // A more specific check could be `if (error.code && error.code.startsWith('permission-denied'))`
         if (error instanceof Error && 'code' in error) {
-            // It's likely a Firestore permission error, let's emit it.
              const permissionError = new FirestorePermissionError({
                 path: 'listings',
                 operation: 'create',
