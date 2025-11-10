@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { List, Trash2, Edit, AlertTriangle, ArrowLeft } from 'lucide-react';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { collection, deleteDoc, doc } from 'firebase/firestore';
 import type { Listing } from '@/lib/types';
 import Image from 'next/image';
@@ -46,28 +46,37 @@ export default function ManageListingsPage() {
     }
   }, [user, userProfile, loading, router]);
   
-  const handleDelete = async (listing: Listing) => {
+  const handleDelete = (listing: Listing) => {
     if(!firestore) return;
-    try {
-      // Delete images from storage first
-      for (const imageUrl of listing.imageUrls) {
-        const imageRef = ref(storage, imageUrl);
-        await deleteObject(imageRef).catch(err => console.warn("Could not delete image, it might not exist:", err));
-      }
-      // Then delete firestore document
-      await deleteDoc(doc(firestore, 'listings', listing.id));
+    
+    const listingDocRef = doc(firestore, 'listings', listing.id);
+    
+    // Delete firestore document first, then handle images in the success case.
+    deleteDoc(listingDocRef)
+      .then(() => {
+        // If Firestore deletion is successful, then delete images from storage.
+        for (const imageUrl of listing.imageUrls) {
+          const imageRef = ref(storage, imageUrl);
+          deleteObject(imageRef).catch(err => {
+            // Log a warning if an image can't be deleted, but don't block the UI flow.
+            console.warn("Could not delete image, it might not exist:", err);
+          });
+        }
 
-      toast({
-        title: "Listing Deleted",
-        description: `${listing.name} has been removed from the marketplace.`,
+        toast({
+          title: "Listing Deleted",
+          description: `${listing.name} has been removed from the marketplace.`,
+        });
       })
-    } catch(error) {
-       toast({
-        variant: "destructive",
-        title: "Error",
-        description: `Could not delete listing. ${error}`,
-      })
-    }
+      .catch((error) => {
+        // If Firestore deletion fails, it's likely a permission error.
+        console.error("Error deleting listing document:", error);
+        const permissionError = new FirestorePermissionError({
+          path: `listings/${listing.id}`,
+          operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
   }
 
   const sortedListings = useMemo(() => {
