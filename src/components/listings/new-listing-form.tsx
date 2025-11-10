@@ -69,18 +69,16 @@ export function NewListingForm({ breederId }: NewListingFormProps) {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setLoading(true);
-
-    if (!firestore || !storage) {
-        toast({
-            variant: 'destructive',
-            title: 'Connection Error',
-            description: 'Could not connect to Firebase services. Please try again later.',
-        });
-        setLoading(false);
-        return;
-    }
-
     try {
+        if (!firestore || !storage) {
+            toast({
+                variant: 'destructive',
+                title: 'Connection Error',
+                description: 'Could not connect to Firebase services. Please try again later.',
+            });
+            return; // Exit early but finally block will still run
+        }
+
         const imageUrls: string[] = [];
         await Promise.all(
           Array.from(values.images).map(async (file) => {
