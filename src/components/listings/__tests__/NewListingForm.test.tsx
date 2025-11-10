@@ -78,7 +78,7 @@ describe('NewListingForm', () => {
         name: 'Fido',
         breed: 'Corgi',
         age: 3,
-        price: 1500,
+        price: 1500, // Ensure this is a number to match coercion
         description: 'A very good and fluffy boy.',
         imageUrls: ['http://mock-url.com/image.jpg'],
         healthInfo: {
